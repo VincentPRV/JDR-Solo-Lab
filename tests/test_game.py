@@ -13,10 +13,16 @@ class GameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s=Session(Path(d)/'game.db')
             try:
-                a=FakeAdapter(['{"operation":"ability_check","arguments":{"rolls":[11],"bonus":8,"dc":15}}','{"narration":"Vous trouvez une piste."}'])
-                self.assertEqual(Game(s,a,'Test').turn('Je cherche. 11'),'Vous trouvez une piste.')
-                self.assertEqual([x['kind'] for x in s.events.history()],['player','gm'])
-                self.assertEqual(len(s.events.history(gm=True)),3)
+                a=FakeAdapter(['{"roll_request":{"kind":"check","bonus":8,"target":15,"mode":"normal","reason":"Perception"}}'])
+                self.assertIn('1d20',Game(s,a,'Test').turn('Je cherche.'))
+                with self.assertRaises(ValueError):
+                    Game(s,a,'Test').turn('21')
+                b=FakeAdapter(['{"narration":"Vous trouvez une piste."}'])
+                self.assertEqual(Game(s,b,'Test').turn('11'),'Vous trouvez une piste.')
+                result=next(x for x in s.events.history() if x['kind']=='roll_result')
+                self.assertEqual(result['payload']['result']['total'],19)
+                with self.assertRaises(ValueError):
+                    Game(s,FakeAdapter(['{"operation":"ability_check","arguments":{"rolls":[20],"bonus":8,"dc":15}}']),'Test').turn('Je cherche encore.')
             finally: s.close()
 
     def test_rule_lookup(self):
