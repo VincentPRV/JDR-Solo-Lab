@@ -1,0 +1,42 @@
+[
+  {
+    "name": "00_INSTRUCTIONS_MJ.md",
+    "sha": "4b6ea114153e2393a7af32bec60f2a944489841a",
+    "status": "reference"
+  },
+  {
+    "name": "01_PNJ_ET_INFLUENCE.md",
+    "sha": "19c3a70e68f32da64ec3f199c563f1377a59ee20",
+    "status": "reference"
+  },
+  {
+    "name": "02_REGLES_MAISON_RECOMPENSES_XP.md",
+    "sha": "dacb362d2f6795c45674d4ef1562323a2e5b40e7",
+    "status": "reference"
+  },
+  {
+    "name": "03_PREPARATION.md",
+    "sha": "2130c23842cfd27c93ad8db75234a4d88039e602",
+    "status": "reference"
+  },
+  {
+    "name": "04_REGISTRE_ET_SAUVEGARDE.md",
+    "sha": "cefaac9529e365e58c444b942c399225226c613b",
+    "status": "reference"
+  },
+  {
+    "name": "05_DIRECTION_CREATIVE.md",
+    "sha": "c0e0d2ac55d7c26e896c13af5a679133ee2afc33",
+    "status": "reference"
+  },
+  {
+    "name": "06_RETEX.md",
+    "sha": "170dcb9aaebe234116fe89d81f3ce193d91b347f",
+    "status": "reference"
+  },
+  {
+    "name": "07_AMBITIONS_ET_CONSEQUENCES.md",
+    "sha": "47931679351ab945c67c1b552538172aa8caca5b",
+    "status": "proposal"
+  }
+]
