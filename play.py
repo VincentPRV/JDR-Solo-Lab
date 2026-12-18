@@ -16,13 +16,14 @@ def main():
     p.add_argument('--model',required=True)
     p.add_argument('--endpoint',default='http://localhost:11434/v1')
     p.add_argument('--key-env')
+    p.add_argument('--srd-index',help='Path to the verified French SRD SQLite index')
     p.add_argument('--port',type=int,default=8765)
     args=p.parse_args()
     framework=load_framework(args.framework)
     adapter=ChatAdapter(args.endpoint,args.model,args.key_env)
     token=secrets.token_urlsafe(32)
     session=Session(args.campaign)
-    game=Game(session,adapter,framework)
+    game=Game(session,adapter,framework,srd_index=args.srd_index)
     class Handler(BaseHTTPRequestHandler):
         def page(self,error=''):
             rows=[]
