@@ -18,7 +18,7 @@ class IntegratedSessionTests(unittest.TestCase):
                 s.graph.node('rope','item','Corde')
                 s.graph.link('hero','rope','possesses',event)
                 s.canon.record('rope','owner','hero','fact',event)
-                s.context.record('rope','Corde achetée',public=True)
+                s.context.record('fact-rope','rope','Corde achetée',public=True)
                 fingerprint=s.snapshot(root/'save.db')
             finally:
                 s.close()
@@ -27,6 +27,7 @@ class IntegratedSessionTests(unittest.TestCase):
                 self.assertEqual(restored.world.now(),5)
                 self.assertEqual(restored.characters.db.execute("SELECT copper FROM characters WHERE id='hero'").fetchone()[0],70)
                 self.assertEqual(restored.characters.db.execute("SELECT quantity FROM inventory WHERE actor='hero' AND item='rope'").fetchone()[0],1)
+                self.assertEqual(restored.context.brief(['rope'],'hero')[0]['body'],'Corde achetée')
                 self.assertEqual(restored.graph.neighbors('hero')[0]['target'],'rope')
                 self.assertEqual(restored.canon.history('rope')[0]['value'],'hero')
                 self.assertEqual(restored.events.history()[-1]['payload']['text'],'Vous achetez une corde.')
