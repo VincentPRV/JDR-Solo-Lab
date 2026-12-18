@@ -3,6 +3,7 @@ import sqlite3
 import json
 from character import read_life, write_life
 from death import hurt, heal
+from concentration import after_damage
 
 def apply(session,text,changes,player_event=None):
     if not isinstance(text,str) or not text.strip(): raise ValueError('Missing narrative')
@@ -28,7 +29,9 @@ def apply(session,text,changes,player_event=None):
                     actor,amount=change['actor'],change['amount']
                     if type(amount) is not int or amount<0: raise ValueError('Invalid HP amount')
                     state=read_life(db,actor)
-                    write_life(db,actor,hurt(state,amount) if op=='damage' else heal(state,amount))
+                    state=hurt(state,amount) if op=='damage' else heal(state,amount)
+                    write_life(db,actor,state)
+                    if op=='damage': after_damage(db,actor,amount,state)
                 elif op=='resource':
                     actor,name,delta=change['actor'],change['name'],change['delta']
                     if type(delta) is not int: raise ValueError('Invalid resource amount')
