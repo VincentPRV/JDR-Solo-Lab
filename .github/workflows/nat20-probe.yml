@@ -1,0 +1,17 @@
+name: Nat20 integration probe
+on:
+  push:
+    paths:
+      - '.github/workflows/nat20-probe.yml'
+      - 'probes/nat20_probe.py'
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install dnd5e-engine==0.8.6 dnd5e-srd-data==0.8.0
+      - run: python probes/nat20_probe.py
