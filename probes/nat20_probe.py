@@ -3,6 +3,8 @@ import asyncio
 import random
 import json
 import tempfile
+import subprocess
+import sys
 from pathlib import Path
 from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member
 from dnd5e_srd_data.loader import BundledAssetLoader
@@ -53,9 +55,14 @@ async def main():
         before=await fight(20)
         path.write_text(json.dumps({"physical":20,"expected":before}))
         saved=json.loads(path.read_text())
-        after=await fight(saved["physical"])
-        assert json.loads(json.dumps(after))==saved["expected"]
+        subprocess.run([sys.executable,__file__,"--restore",str(path)],check=True)
         print("PASS: reconstruction of attack and HP from recorded die")
 
 if __name__=="__main__":
-    asyncio.run(main())
+    if len(sys.argv)==3 and sys.argv[1]=="--restore":
+        saved=json.loads(Path(sys.argv[2]).read_text())
+        after=asyncio.run(fight(saved["physical"]))
+        assert json.loads(json.dumps(after))==saved["expected"]
+        print("PASS: cold process reconstruction")
+    else:
+        asyncio.run(main())
