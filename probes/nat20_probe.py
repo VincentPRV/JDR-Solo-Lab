@@ -6,6 +6,8 @@ import tempfile
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from campaign import Session, restore
 from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member
 from dnd5e_srd_data.loader import BundledAssetLoader
 from dnd5e_engine import (PartyMemberSpec, EncounterMemberSpec, GridScene,
@@ -51,16 +53,25 @@ async def main():
     assert member.spell_slots=={1:2}, member.spell_slots
     print("PASS: rogue/cleric spell slots")
     with tempfile.TemporaryDirectory() as d:
-        path=Path(d)/"combat.json"
+        path=Path(d)/"campaign.db"
         before=await fight(20)
-        path.write_text(json.dumps({"physical":20,"expected":before}))
-        saved=json.loads(path.read_text())
-        subprocess.run([sys.executable,__file__,"--restore",str(path)],check=True)
+        session=Session(path)
+        session.events.append("gm",{"text":"Ariane frappe."})
+        session.events.append("nat20_checkpoint",{"physical":20,"expected":before},private=True)
+        snapshot=Path(d)/"snapshot.db"
+        fingerprint=session.snapshot(snapshot)
+        session.close()
+        restored=restore(snapshot,Path(d)/"restored.db",fingerprint)
+        assert restored.events.history()[0]["payload"]["text"]=="Ariane frappe."
+        restored.close()
+        subprocess.run([sys.executable,__file__,"--restore",str(Path(d)/"restored.db")],check=True)
         print("PASS: reconstruction of attack and HP from recorded die")
 
 if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--restore":
-        saved=json.loads(Path(sys.argv[2]).read_text())
+        session=Session(sys.argv[2])
+        saved=next(e["payload"] for e in session.events.history(gm=True) if e["kind"]=="nat20_checkpoint")
+        session.close()
         after=asyncio.run(fight(saved["physical"]))
         assert json.loads(json.dumps(after))==saved["expected"]
         print("PASS: cold process reconstruction")
