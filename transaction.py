@@ -1,7 +1,8 @@
 """Atomic, trusted application operations; not exposed directly to models."""
 import sqlite3
 import json
-from rules import damage
+from character import read_life, write_life
+from death import hurt, heal
 
 def apply(session,text,changes,player_event=None):
     if not isinstance(text,str) or not text.strip(): raise ValueError('Missing narrative')
@@ -26,14 +27,8 @@ def apply(session,text,changes,player_event=None):
                 elif op in ('damage','heal'):
                     actor,amount=change['actor'],change['amount']
                     if type(amount) is not int or amount<0: raise ValueError('Invalid HP amount')
-                    row=db.execute('SELECT hp,temp,maximum FROM characters WHERE id=?',(actor,)).fetchone()
-                    if row is None: raise ValueError('Unknown actor')
-                    hp,temp,maximum=row
-                    if op=='damage':
-                        result=damage(hp,temp,amount)
-                        hp,temp=result['hp'],result['temp']
-                    else: hp=min(maximum,hp+amount)
-                    db.execute('UPDATE characters SET hp=?,temp=? WHERE id=?',(hp,temp,actor))
+                    state=read_life(db,actor)
+                    write_life(db,actor,hurt(state,amount) if op=='damage' else heal(state,amount))
                 elif op=='resource':
                     actor,name,delta=change['actor'],change['name'],change['delta']
                     if type(delta) is not int: raise ValueError('Invalid resource amount')
