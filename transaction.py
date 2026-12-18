@@ -2,7 +2,7 @@
 import sqlite3
 import json
 
-def apply(session,text,changes):
+def apply(session,text,changes,player_event=None):
     if not isinstance(text,str) or not text.strip(): raise ValueError('Missing narrative')
     if not isinstance(changes,list): raise ValueError('Invalid changes')
     db=sqlite3.connect(session.path)
@@ -10,7 +10,7 @@ def apply(session,text,changes):
     try:
         with db:
             db.execute('BEGIN IMMEDIATE')
-            event=db.execute('INSERT INTO events(kind,payload,private) VALUES(?,?,0)',('gm',json.dumps({'text':text},ensure_ascii=False))).lastrowid
+            event=db.execute('INSERT INTO events(kind,payload,private) VALUES(?,?,0)',('gm',json.dumps({'text':text,**({'player_event':player_event} if player_event is not None else {})},ensure_ascii=False))).lastrowid
             for change in changes:
                 op=change['op']
                 if op=='money':
