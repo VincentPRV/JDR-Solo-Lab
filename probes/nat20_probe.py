@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from campaign import Session, restore
+from game import Game
 from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member
 from dnd5e_srd_data.loader import BundledAssetLoader
 from dnd5e_engine import (PartyMemberSpec, EncounterMemberSpec, GridScene,
@@ -73,6 +74,17 @@ async def fight(raw,damage=(3,4)):
         await end_combat(start.handle)
         return result
 
+class ScriptedGM:
+    """Deterministic stand-in, not a real language model."""
+    def __init__(self):
+        self.replies=iter([
+            {"narration":"Une vieille borne marque le chemin."},
+            {"narration":"Le garde indique le pont."},
+            {"narration":"Un gobelin surgit."}
+        ])
+    def complete(self,messages):
+        return json.dumps(next(self.replies))
+
 async def main():
     spec=CharacterBuildSpec(species_slug="human",classes={"rogue":1,"cleric":1})
     member=build_party_member(spec,CombatInstance(entity_id="char:test",name="Ariane",hp_current=17,hp_max=17),loader=BundledAssetLoader())
@@ -84,13 +96,22 @@ async def main():
         path=Path(d)/"campaign.db"
         before=await fight(20)
         session=Session(path)
+        game=Game(session,ScriptedGM(),"Test fictif de continuité.")
+        game.turn("Je regarde le chemin.")
+        game.turn("Je demande au garde où se trouve le pont.")
+        game.turn("Je traverse le pont.")
+        session.events.append("player",{"text":"Je frappe : 20, dégâts 3 et 4."})
         session.events.append("gm",{"text":"Ariane frappe."})
         session.events.append("nat20_checkpoint",{"physical":20,"damage":[3,4],"expected":before},private=True)
         snapshot=Path(d)/"snapshot.db"
         fingerprint=session.snapshot(snapshot)
         session.close()
         restored=restore(snapshot,Path(d)/"restored.db",fingerprint)
-        assert restored.events.history()[0]["payload"]["text"]=="Ariane frappe."
+        texts=[e["payload"].get("text") for e in restored.events.history()]
+        assert "Une vieille borne marque le chemin." in texts
+        assert "Le garde indique le pont." in texts
+        assert "Ariane frappe." in texts
+        assert "Je frappe : 20, dégâts 3 et 4." in texts
         restored.close()
         subprocess.run([sys.executable,__file__,"--restore",str(Path(d)/"restored.db")],check=True)
         print("PASS: reconstruction of attack and HP from recorded die")
