@@ -1,6 +1,11 @@
 """Isolated feasibility probe; no production campaign data."""
 import asyncio
 import random
+import json
+import tempfile
+from pathlib import Path
+from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member
+from dnd5e_srd_data.loader import BundledAssetLoader
 from dnd5e_engine import (PartyMemberSpec, EncounterMemberSpec, GridScene,
     PlayerIntent, cell_id, start_combat, submit_player_intent, end_combat)
 from dnd5e_engine.testing import rng_factory
@@ -14,10 +19,11 @@ class PhysicalProbe(random.Random):
     def randint(self, a, b):
         if (a,b)==(1,20) and not self.used:
             self.used=True
-            return 20
+            return self.physical
         return super().randint(a,b)
 
-async def main():
+async def fight(raw):
+    PhysicalProbe.physical=raw
     with rng_factory(PhysicalProbe):
         start=await start_combat(session_id="probe",
             party=[PartyMemberSpec(entity_id="char:hero",name="Ariane",
@@ -30,10 +36,26 @@ async def main():
             intent=PlayerIntent(intent_type="attack",weapon_id="longsword",target_id="mon:foe"))
         live=_get_live(start.handle)
         attacks=[e for e in live.event_log if isinstance(e,AttackRolled)]
-        assert len(attacks)==1 and attacks[0].natural==20
+        assert len(attacks)==1 and attacks[0].natural==raw
         assert next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500
         print("PASS: injected d20 and actual engine damage")
+        result=[(c.entity_id,c.hp_current) for c in live.initiative]
         await end_combat(start.handle)
+        return result
+
+async def main():
+    spec=CharacterBuildSpec(species_slug="human",classes={"rogue":1,"cleric":1})
+    member=build_party_member(spec,CombatInstance(entity_id="char:test",name="Ariane",hp_current=17,hp_max=17),loader=BundledAssetLoader())
+    assert member.spell_slots=={1:2}, member.spell_slots
+    print("PASS: rogue/cleric spell slots")
+    with tempfile.TemporaryDirectory() as d:
+        path=Path(d)/"combat.json"
+        before=await fight(20)
+        path.write_text(json.dumps({"physical":20,"expected":before}))
+        saved=json.loads(path.read_text())
+        after=await fight(saved["physical"])
+        assert json.loads(json.dumps(after))==saved["expected"]
+        print("PASS: reconstruction of attack and HP from recorded die")
 
 if __name__=="__main__":
     asyncio.run(main())
