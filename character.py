@@ -1,5 +1,6 @@
 import sqlite3
 from rules import damage
+from concentration import after_damage
 from death import Life, hurt, heal, death_save, stabilize
 
 class Characters:
@@ -27,7 +28,9 @@ class Characters:
         with self.db:
             hp,temp=self.db.execute('SELECT hp,temp FROM characters WHERE id=?',(id,)).fetchone()
             result=damage(hp,temp,amount)
-            write_life(self.db,id,hurt(read_life(self.db,id),amount))
+            state=hurt(read_life(self.db,id),amount)
+            write_life(self.db,id,state)
+            after_damage(self.db,id,amount,state)
         return result
     def money(self,id,delta):
         if type(delta) is not int: raise ValueError('Invalid amount')
