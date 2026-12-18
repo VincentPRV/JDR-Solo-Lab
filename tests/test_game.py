@@ -49,3 +49,21 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(s.characters.db.execute("SELECT quantity FROM inventory WHERE actor='hero' AND item='rope'").fetchone()[0],1)
                 self.assertEqual([e['kind'] for e in s.events.history()],['player','gm','player'])
             finally: s.close()
+
+    def test_hp_and_resources_atomic(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            s=Session(Path(d)/'game.db')
+            try:
+                s.characters.create('hero','Ariane',12)
+                s.characters.resource('hero','slot1',2)
+                def turn(changes):
+                    return Game(s,FakeAdapter([json.dumps({'narration':'Résolution.','changes':changes})]),'Test').turn('Action de test')
+                turn([{'op':'damage','actor':'hero','amount':7}])
+                turn([{'op':'heal','actor':'hero','amount':20},{'op':'resource','actor':'hero','name':'slot1','delta':-1}])
+                self.assertEqual(s.characters.db.execute("SELECT hp FROM characters").fetchone()[0],12)
+                with self.assertRaises(ValueError):
+                    turn([{'op':'damage','actor':'hero','amount':3},{'op':'resource','actor':'hero','name':'slot1','delta':-2}])
+                self.assertEqual(s.characters.db.execute("SELECT hp FROM characters").fetchone()[0],12)
+                self.assertEqual(s.characters.db.execute("SELECT current FROM resources").fetchone()[0],1)
+            finally: s.close()
