@@ -11,7 +11,7 @@ from campaign import Session, restore
 from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member
 from dnd5e_srd_data.loader import BundledAssetLoader
 from dnd5e_engine import (PartyMemberSpec, EncounterMemberSpec, GridScene,
-    PlayerIntent, cell_id, start_combat, submit_player_intent, end_combat)
+    PlayerIntent, cell_id, start_combat, submit_player_intent, end_combat, advance_monster_turn)
 from dnd5e_engine.testing import rng_factory
 from dnd5e_engine.orchestrator import _get_live
 from dnd5e_engine.events import AttackRolled
@@ -20,17 +20,21 @@ class PhysicalProbe(random.Random):
     def __init__(self, seed):
         super().__init__(seed)
         self.used = False
+        self.player_phase = False
+        self.world_draws = []
         self.damage_rolls = iter((3,4))
         self.damage_used = []
     def randint(self, a, b):
-        if (a,b)==(1,20) and not self.used:
+        if self.player_phase and (a,b)==(1,20) and not self.used:
             self.used=True
             return self.physical
-        if (a,b)==(1,8) and self.used and len(self.damage_used)<2:
+        if self.player_phase and (a,b)==(1,8) and self.used and len(self.damage_used)<2:
             value=next(self.damage_rolls)
             self.damage_used.append(value)
             return value
-        return super().randint(a,b)
+        value=super().randint(a,b)
+        self.world_draws.append((a,b,value))
+        return value
 
 async def fight(raw):
     PhysicalProbe.physical=raw
@@ -44,9 +48,10 @@ async def fight(raw):
             party=[PartyMemberSpec(entity_id="char:hero",name="Ariane",
                 initiative=20,hp_current=12,hp_max=12,zone_id=cell_id(0,0))],
             encounter=[EncounterMemberSpec(entity_id="mon:foe",entity_type="Monster",
-                name="Training foe",initiative=1,hp_current=500,hp_max=500,
+                name="Goblin Warrior",monster_template_slug="goblin-warrior",initiative=1,hp_current=500,hp_max=500,
                 ac=1,zone_id=cell_id(1,0))],
             grid_scene=GridScene(width=10,height=10),rng_seed=3)
+        instances[0].player_phase=True
         await submit_player_intent(start.handle,actor_id="char:hero",
             intent=PlayerIntent(intent_type="attack",weapon_id="longsword",target_id="mon:foe"))
         live=_get_live(start.handle)
@@ -54,7 +59,12 @@ async def fight(raw):
         assert len(attacks)==1 and attacks[0].natural==raw
         assert instances[0].damage_used==[3,4], instances[0].damage_used
         assert next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500
-        print("PASS: injected d20 and actual engine damage")
+        instances[0].player_phase=False
+        mark=len(instances[0].world_draws)
+        await advance_monster_turn(start.handle)
+        assert len(instances[0].world_draws)>mark, "No NPC dice observed"
+        assert instances[0].damage_used==[3,4]
+        print("PASS: player attack/damage and separate seeded NPC dice")
         result=[(c.entity_id,c.hp_current) for c in live.initiative]
         await end_combat(start.handle)
         return result
@@ -69,7 +79,7 @@ async def main():
         before=await fight(20)
         session=Session(path)
         session.events.append("gm",{"text":"Ariane frappe."})
-        session.events.append("nat20_checkpoint",{"physical":20,"expected":before},private=True)
+        session.events.append("nat20_checkpoint",{"physical":20,"damage":[3,4],"expected":before},private=True)
         snapshot=Path(d)/"snapshot.db"
         fingerprint=session.snapshot(snapshot)
         session.close()
