@@ -22,6 +22,7 @@ class RuleLookupTest(unittest.TestCase):
             self.assertEqual(result["official"][0]["page"],96)
             self.assertEqual(len(result["house_rules"]),1)
             self.assertTrue(result["requires_adjudication"])
+            self.assertEqual(result['precedence'],'player_then_core_then_srd_then_validated_house_then_campaign')
             self.assertEqual(lookup(p,"inexistant")["status"],"not_found")
             with sqlite3.connect(p) as db:
                 db.execute("UPDATE srd_source SET blob='wrong'")
