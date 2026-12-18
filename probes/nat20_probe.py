@@ -28,7 +28,7 @@ class PhysicalProbe(random.Random):
         if self.player_phase and (a,b)==(1,20) and not self.used:
             self.used=True
             return self.physical
-        if self.player_phase and (a,b)==(1,8) and self.used and len(self.damage_used)<2:
+        if self.player_phase and (a,b)==(1,8) and self.used and len(self.damage_used)<self.damage_count:
             value=next(self.damage_rolls)
             self.damage_used.append(value)
             return value
@@ -37,13 +37,14 @@ class PhysicalProbe(random.Random):
         return value
 
 async def fight(raw,damage=(3,4)):
-    if raw!=20 or len(damage)!=2 or any(type(x) is not int or not 1<=x<=8 for x in damage):
-        raise ValueError("This experimental critical-only encounter requires 20 and two d8")
+    if type(raw) is not int or not 1<=raw<=20 or any(type(x) is not int or not 1<=x<=8 for x in damage):
+        raise ValueError("Invalid physical dice")
     PhysicalProbe.physical=raw
     instances=[]
     def factory(seed):
         rng=PhysicalProbe(seed)
         rng.damage_rolls=iter(damage)
+        rng.damage_count=len(damage)
         instances.append(rng)
         return rng
     with rng_factory(factory):
@@ -61,7 +62,7 @@ async def fight(raw,damage=(3,4)):
         attacks=[e for e in live.event_log if isinstance(e,AttackRolled)]
         assert len(attacks)==1 and attacks[0].natural==raw
         assert instances[0].damage_used==list(damage), instances[0].damage_used
-        assert next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500
+        assert (next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500)==attacks[0].is_hit
         instances[0].player_phase=False
         mark=len(instances[0].world_draws)
         await advance_monster_turn(start.handle)
@@ -77,6 +78,8 @@ async def main():
     member=build_party_member(spec,CombatInstance(entity_id="char:test",name="Ariane",hp_current=17,hp_max=17),loader=BundledAssetLoader())
     assert member.spell_slots=={1:2}, member.spell_slots
     print("PASS: rogue/cleric spell slots")
+    await fight(1,())
+    await fight(15,(5,))
     with tempfile.TemporaryDirectory() as d:
         path=Path(d)/"campaign.db"
         before=await fight(20)
@@ -101,9 +104,9 @@ if __name__=="__main__":
         assert json.loads(json.dumps(after))==saved["expected"]
         print("PASS: cold process reconstruction")
     elif len(sys.argv)==2 and sys.argv[1]=="--play":
-        print("Prototype: Ariane contre un gobelin. Attaque critique uniquement (test limité).")
-        raw=int(input("Résultat du d20 (20 pour ce scénario) : "))
-        damage=tuple(map(int,input("Deux d8 de dégâts, séparés par un espace : ").split()))
+        print("Prototype: Ariane contre un gobelin. Échange unique (test limité).")
+        raw=int(input("Résultat du d20 : "))
+        damage=tuple(map(int,input("D8 de dégâts (aucun si échec, séparés par un espace) : ").split()))
         result=asyncio.run(fight(raw,damage))
         print("PV après échange :",result)
     else:
