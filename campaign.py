@@ -5,6 +5,8 @@ from engine import Campaign
 from context import Context
 from world import World
 from ambitions import Ambitions
+from character import Characters
+from combat import Combat
 
 class Session:
     def __init__(self,path):
@@ -14,8 +16,10 @@ class Session:
         self.context=Context(self.path)
         self.world=World(self.path)
         self.ambitions=Ambitions(self.path)
+        self.characters=Characters(self.path)
+        self.combat=Combat(self.path)
     def close(self):
-        for module in (self.events,self.context,self.world,self.ambitions):
+        for module in (self.events,self.context,self.world,self.ambitions,self.characters,self.combat):
             module.close()
     def snapshot(self,destination):
         dest=Path(destination)
