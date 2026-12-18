@@ -73,3 +73,24 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(s.characters.db.execute("SELECT hp FROM characters").fetchone()[0],12)
                 self.assertEqual(s.characters.db.execute("SELECT current FROM resources").fetchone()[0],1)
             finally: s.close()
+
+    def test_damage_dice_and_simulation(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            s=Session(Path(d)/'game.db')
+            try:
+                request='{"roll_request":{"kind":"dice","count":2,"sides":6,"bonus":2,"reason":"Dégâts"}}'
+                self.assertIn('2d6',Game(s,FakeAdapter([request]),'Test').turn('Je frappe.'))
+                with self.assertRaises(ValueError):
+                    Game(s,FakeAdapter([]),'Test').turn('7 1')
+                Game(s,FakeAdapter(['{"narration":"Touché."}']),'Test').turn('3 4')
+                result=[e for e in s.events.history() if e['kind']=='roll_result'][-1]['payload']['result']
+                self.assertEqual(result['total'],9)
+                self.assertFalse(result['simulated'])
+                Game(s,FakeAdapter([request]),'Test').turn('Autre attaque.')
+                with patch('game.world_roll',return_value={'rolls':[2,5],'total':7}):
+                    Game(s,FakeAdapter(['{"narration":"Touché."}']),'Test').turn('simule')
+                result=[e for e in s.events.history() if e['kind']=='roll_result'][-1]['payload']['result']
+                self.assertTrue(result['simulated'])
+                self.assertEqual(result['total'],9)
+            finally: s.close()
