@@ -28,5 +28,5 @@ def lookup(index, query, overrides=(), limit=5):
     return {"status":"candidates" if rows or house else "not_found",
             "house_rules":house,
             "official":[{"source":"SRD 5.2.1 FR","page":int(p),"text":t} for p,t in rows],
-            "precedence":"validated_house_rule_first",
+            "precedence":"player_then_core_then_srd_then_validated_house_then_campaign",
             "requires_adjudication":True}
