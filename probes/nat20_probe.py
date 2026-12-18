@@ -20,15 +20,26 @@ class PhysicalProbe(random.Random):
     def __init__(self, seed):
         super().__init__(seed)
         self.used = False
+        self.damage_rolls = iter((3,4))
+        self.damage_used = []
     def randint(self, a, b):
         if (a,b)==(1,20) and not self.used:
             self.used=True
             return self.physical
+        if (a,b)==(1,8) and self.used and len(self.damage_used)<2:
+            value=next(self.damage_rolls)
+            self.damage_used.append(value)
+            return value
         return super().randint(a,b)
 
 async def fight(raw):
     PhysicalProbe.physical=raw
-    with rng_factory(PhysicalProbe):
+    instances=[]
+    def factory(seed):
+        rng=PhysicalProbe(seed)
+        instances.append(rng)
+        return rng
+    with rng_factory(factory):
         start=await start_combat(session_id="probe",
             party=[PartyMemberSpec(entity_id="char:hero",name="Ariane",
                 initiative=20,hp_current=12,hp_max=12,zone_id=cell_id(0,0))],
@@ -41,6 +52,7 @@ async def fight(raw):
         live=_get_live(start.handle)
         attacks=[e for e in live.event_log if isinstance(e,AttackRolled)]
         assert len(attacks)==1 and attacks[0].natural==raw
+        assert instances[0].damage_used==[3,4], instances[0].damage_used
         assert next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500
         print("PASS: injected d20 and actual engine damage")
         result=[(c.entity_id,c.hp_current) for c in live.initiative]
