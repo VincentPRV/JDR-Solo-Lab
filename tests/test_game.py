@@ -30,3 +30,22 @@ class GameTests(unittest.TestCase):
                     lookup.assert_called_once_with('srd.db','concentration',())
                 self.assertEqual(s.events.history(gm=True)[1]['payload']['result']['official'][0]['page'],190)
             finally: s.close()
+
+    def test_atomic_purchase(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            s=Session(Path(d)/'game.db')
+            try:
+                s.characters.create('hero','Ariane',12,100)
+                proposal={'narration':'Vous achetez une corde.','changes':[{'op':'money','actor':'hero','delta':-30},{'op':'item','actor':'hero','item':'rope','delta':1},{'op':'time','minutes':5}]}
+                self.assertEqual(Game(s,FakeAdapter([json.dumps(proposal)]),'Test').turn('J’achète la corde pour 30 pc.'),proposal['narration'])
+                self.assertEqual(s.world.now(),5)
+                self.assertEqual(s.characters.db.execute("SELECT copper FROM characters WHERE id='hero'").fetchone()[0],70)
+                self.assertEqual(s.events.history()[-1]['payload']['player_event'],1)
+                proposal['changes'][0]['delta']=-100
+                with self.assertRaises(ValueError):
+                    Game(s,FakeAdapter([json.dumps(proposal)]),'Test').turn('Nouvel achat.')
+                self.assertEqual(s.world.now(),5)
+                self.assertEqual(s.characters.db.execute("SELECT quantity FROM inventory WHERE actor='hero' AND item='rope'").fetchone()[0],1)
+                self.assertEqual([e['kind'] for e in s.events.history()],['player','gm','player'])
+            finally: s.close()
