@@ -9,6 +9,7 @@ from character import Characters
 from combat import Combat
 from graph import Graph
 from canon import Canon
+from concentration import Concentration
 
 class Session:
     def __init__(self,path):
@@ -22,8 +23,9 @@ class Session:
         self.combat=Combat(self.path)
         self.graph=Graph(self.path)
         self.canon=Canon(self.path)
+        self.concentration=Concentration(self.path)
     def close(self):
-        for module in (self.events,self.context,self.world,self.ambitions,self.characters,self.combat,self.graph,self.canon):
+        for module in (self.events,self.context,self.world,self.ambitions,self.characters,self.combat,self.graph,self.canon,self.concentration):
             module.close()
     def snapshot(self,destination):
         dest=Path(destination)
