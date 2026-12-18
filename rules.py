@@ -30,3 +30,21 @@ def damage(hp,temp,amount):
     if any(type(x) is not int or x<0 for x in (hp,temp,amount)): raise ValueError('Invalid HP')
     remaining=max(0,amount-temp)
     return dict(hp=max(0,hp-remaining),temp=max(0,temp-amount),excess=max(0,remaining-hp))
+
+def damage_dice(groups,critical=False):
+    """Return required dice groups; fixed modifiers are not doubled."""
+    if type(critical) is not bool: raise ValueError('Invalid critical flag')
+    result=[]
+    for count,sides in groups:
+        if type(count) is not int or type(sides) is not int or not 1<=count<=50 or not 2<=sides<=1000: raise ValueError('Invalid dice group')
+        result.append((count*(2 if critical else 1),sides))
+    return result
+
+def typed_damage(amount,adjustment=0,resistant=False,vulnerable=False,immune=False):
+    """SRD 5.2.1 FR p.18; one damage type, after other adjustments."""
+    if type(amount) is not int or amount<0 or type(adjustment) is not int or any(type(x) is not bool for x in (resistant,vulnerable,immune)): raise ValueError('Invalid damage')
+    if immune: return 0
+    total=max(0,amount+adjustment)
+    if resistant: total//=2
+    if vulnerable: total*=2
+    return total
