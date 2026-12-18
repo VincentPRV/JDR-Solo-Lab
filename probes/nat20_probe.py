@@ -36,11 +36,14 @@ class PhysicalProbe(random.Random):
         self.world_draws.append((a,b,value))
         return value
 
-async def fight(raw):
+async def fight(raw,damage=(3,4)):
+    if raw!=20 or len(damage)!=2 or any(type(x) is not int or not 1<=x<=8 for x in damage):
+        raise ValueError("This experimental critical-only encounter requires 20 and two d8")
     PhysicalProbe.physical=raw
     instances=[]
     def factory(seed):
         rng=PhysicalProbe(seed)
+        rng.damage_rolls=iter(damage)
         instances.append(rng)
         return rng
     with rng_factory(factory):
@@ -57,13 +60,13 @@ async def fight(raw):
         live=_get_live(start.handle)
         attacks=[e for e in live.event_log if isinstance(e,AttackRolled)]
         assert len(attacks)==1 and attacks[0].natural==raw
-        assert instances[0].damage_used==[3,4], instances[0].damage_used
+        assert instances[0].damage_used==list(damage), instances[0].damage_used
         assert next(c for c in live.initiative if c.entity_id=="mon:foe").hp_current<500
         instances[0].player_phase=False
         mark=len(instances[0].world_draws)
         await advance_monster_turn(start.handle)
         assert len(instances[0].world_draws)>mark, "No NPC dice observed"
-        assert instances[0].damage_used==[3,4]
+        assert instances[0].damage_used==list(damage)
         print("PASS: player attack/damage and separate seeded NPC dice")
         result=[(c.entity_id,c.hp_current) for c in live.initiative]
         await end_combat(start.handle)
@@ -94,8 +97,14 @@ if __name__=="__main__":
         session=Session(sys.argv[2])
         saved=next(e["payload"] for e in session.events.history(gm=True) if e["kind"]=="nat20_checkpoint")
         session.close()
-        after=asyncio.run(fight(saved["physical"]))
+        after=asyncio.run(fight(saved["physical"],saved.get("damage",[3,4])))
         assert json.loads(json.dumps(after))==saved["expected"]
         print("PASS: cold process reconstruction")
+    elif len(sys.argv)==2 and sys.argv[1]=="--play":
+        print("Prototype: Ariane contre un gobelin. Attaque critique uniquement (test limité).")
+        raw=int(input("Résultat du d20 (20 pour ce scénario) : "))
+        damage=tuple(map(int,input("Deux d8 de dégâts, séparés par un espace : ").split()))
+        result=asyncio.run(fight(raw,damage))
+        print("PV après échange :",result)
     else:
         asyncio.run(main())
